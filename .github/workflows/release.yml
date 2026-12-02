@@ -7,16 +7,16 @@ on:
         description: 'The version of the intended release, should be just a number'
         required: true
       new-snapshot-version:
-        description: 'The version of the intended new snapshot'
-        required: true
+        description: 'Next snapshot version for a regular release. Leave blank for a hotfix.'
+        required: false
       commit-hash-branch:
-        description: 'The commit hash or branch to use as a base for the merge and release(default: develop)'
+        description: 'Source branch (default: develop). Use a hotfix/ branch for a hotfix release.'
         required: false
         default: develop
 
 jobs:
   ci-release:
-    uses: europeana/metis-actions/.github/workflows/release.yml@304dd313eac286a8ad0a59b9261c91d690ceddcc
+    uses: europeana/metis-actions/.github/workflows/release.yml@9fff583530ac2ce61cee8d95981bb0d6ee22b978
     with:
       release-version: ${{ github.event.inputs.release-version }}
       commit-hash-branch: ${{ github.event.inputs.commit-hash-branch }}
