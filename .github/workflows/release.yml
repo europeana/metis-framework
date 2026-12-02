@@ -16,7 +16,7 @@ on:
 
 jobs:
   ci-release:
-    uses: europeana/metis-actions/.github/workflows/release.yml@main
+    uses: europeana/metis-actions/.github/workflows/release.yml@304dd313eac286a8ad0a59b9261c91d690ceddcc
     with:
       release-version: ${{ github.event.inputs.release-version }}
       commit-hash-branch: ${{ github.event.inputs.commit-hash-branch }}
