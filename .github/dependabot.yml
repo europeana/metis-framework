@@ -10,3 +10,7 @@ updates:
       - "/metis-repository/metis-repository-rest"
     schedule:
       interval: "weekly"
+    ignore:
+      - dependency-name: "eclipse-temurin"
+        update-types:
+          - "version-update:semver-major"
