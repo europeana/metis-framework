@@ -4,3 +4,9 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+  - package-ecosystem: "docker"
+    directories:
+      - "/metis-dereference/metis-dereference-rest"
+      - "/metis-repository/metis-repository-rest"
+    schedule:
+      interval: "weekly"
