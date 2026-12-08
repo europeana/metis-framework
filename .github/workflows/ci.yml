@@ -11,7 +11,7 @@ concurrency:
 jobs:
 
   ci:
-    uses: europeana/metis-actions/.github/workflows/ci.yml@304dd313eac286a8ad0a59b9261c91d690ceddcc
+    uses: europeana/metis-actions/.github/workflows/ci.yml@b5979c3858ccfe4ab7b82939076cc78fbbc42aa7
     with:
       sonar_organization: europeana
       sonar_project_key: europeana_metis-framework
@@ -20,14 +20,14 @@ jobs:
 
   deploy-artifacts:
     needs: ci
-    uses: europeana/metis-actions/.github/workflows/deploy-artifacts.yml@304dd313eac286a8ad0a59b9261c91d690ceddcc
+    uses: europeana/metis-actions/.github/workflows/deploy-artifacts.yml@b5979c3858ccfe4ab7b82939076cc78fbbc42aa7
     secrets:
       ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
       ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
 
   docker-build_metis-dereference:
     needs: ci
-    uses: europeana/metis-actions/.github/workflows/docker-build-push.yml@304dd313eac286a8ad0a59b9261c91d690ceddcc
+    uses: europeana/metis-actions/.github/workflows/docker-build-push.yml@b5979c3858ccfe4ab7b82939076cc78fbbc42aa7
     with:
       docker-organization: europeana
       docker-image-name: metis-dereference
@@ -37,7 +37,7 @@ jobs:
       DOCKER_HUB_PASSWORD: ${{ secrets.DOCKER_HUB_PASSWORD }}
   docker-build_metis-repository:
     needs: ci
-    uses: europeana/metis-actions/.github/workflows/docker-build-push.yml@304dd313eac286a8ad0a59b9261c91d690ceddcc
+    uses: europeana/metis-actions/.github/workflows/docker-build-push.yml@b5979c3858ccfe4ab7b82939076cc78fbbc42aa7
     with:
       docker-organization: europeana
       docker-image-name: metis-repository
