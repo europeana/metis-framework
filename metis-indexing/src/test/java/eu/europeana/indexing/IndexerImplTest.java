@@ -327,6 +327,16 @@ class IndexerImplTest {
     assertDocumentInSolr("/50/_providedCHO_NL_BwdADRKF_2_62_7");
   }
 
+  @Test
+  void e2e_ecloudTestCase() throws IOException, IndexingException, SolrServerException {
+    indexer.index(readFileToString("object_NLS____NLS2__RS_1________2BF8N94_sr.xml"), indexingProperties);
+    solrClient.commit();
+    assertDocumentInMongo("/79/object_NLS____NLS2__RS_1________2BF8N94_sr");
+    assertDocumentInSolr("/79/object_NLS____NLS2__RS_1________2BF8N94_sr");
+    assertTrue(indexer.indexTombstone("/79/object_NLS____NLS2__RS_1________2BF8N94_sr", DepublicationReason.GENERIC));
+    assertTrue(indexer.removeTombstone("/79/object_NLS____NLS2__RS_1________2BF8N94_sr"));
+  }
+
   /**
    * Index and get tier calculations.
    *

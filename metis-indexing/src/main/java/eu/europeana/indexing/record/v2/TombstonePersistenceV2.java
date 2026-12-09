@@ -8,10 +8,10 @@ import dev.morphia.query.filters.Filters;
 import eu.europeana.corelib.solr.bean.impl.FullBeanImpl;
 import eu.europeana.indexing.common.contract.QueryableRecordPersistence;
 import eu.europeana.indexing.common.contract.QueryableTombstonePersistence;
+import eu.europeana.indexing.common.fullbean.RdfToFullBeanConverter;
 import eu.europeana.indexing.exception.IndexerRelatedIndexingException;
 import eu.europeana.indexing.exception.IndexingException;
 import eu.europeana.indexing.exception.SetupRelatedIndexingException;
-import eu.europeana.indexing.common.fullbean.RdfToFullBeanConverter;
 import eu.europeana.indexing.utils.RDFDeserializer;
 import eu.europeana.indexing.utils.RdfWrapper;
 import eu.europeana.indexing.utils.TombstoneUtil;
@@ -42,14 +42,11 @@ public class TombstonePersistenceV2 implements QueryableTombstonePersistence<Ful
   /**
    * Constructor.
    *
-   * @param mongoClientProvider  Provider for record persistence. Clients that are provided from
-   *                             this object will be closed when this instance's {@link #close()}
-   *                             method is called.
+   * @param mongoClientProvider Provider for record persistence. Clients that are provided from this object will be closed when
+   * this instance's {@link #close()} method is called.
    * @param mongoTombstoneDBName The specific Mongo database to connect to.
-   * @param recordPersistence    Persistence access for live records. Can be null, in which case
-   *                             this object will not be suitable for creating tombstones for live
-   *                             records. Note: this instance will not take responsibility for
-   *                             closing this persistence object.
+   * @param recordPersistence Persistence access for live records. Can be null, in which case this object will not be suitable for
+   * creating tombstones for live records. Note: this instance will not take responsibility for closing this persistence object.
    * @throws SetupRelatedIndexingException In the case of setup issues.
    */
   public TombstonePersistenceV2(MongoClientProvider<SetupRelatedIndexingException> mongoClientProvider,
@@ -63,12 +60,10 @@ public class TombstonePersistenceV2 implements QueryableTombstonePersistence<Ful
   /**
    * Constructor.
    *
-   * @param tombstoneRecordDao DAO object for record tombstones. Note: this instance will not take
-   *                           responsibility for closing this client.
-   * @param recordPersistence  Persistence access for live records. Can be null, in which case this
-   *                           object will not be suitable for creating tombstones for live records.
-   *                           Note: this instance will not take responsibility for closing this
-   *                           persistence object.
+   * @param tombstoneRecordDao DAO object for record tombstones. Note: this instance will not take responsibility for closing this
+   * client.
+   * @param recordPersistence Persistence access for live records. Can be null, in which case this object will not be suitable for
+   * creating tombstones for live records. Note: this instance will not take responsibility for closing this persistence object.
    */
   public TombstonePersistenceV2(RecordDao tombstoneRecordDao,
       QueryableRecordPersistence<FullBeanImpl> recordPersistence) {
@@ -127,6 +122,13 @@ public class TombstonePersistenceV2 implements QueryableTombstonePersistence<Ful
       throws IndexingException {
     final FullBeanImpl tombstone = TombstoneUtil.prepareTombstoneFullbean(fullBean, reason);
     try {
+      // if the tombstone already exists, remove it
+      // due leftovers or data inconsistency of previous versions
+      // the upsert is not working fully, so the removal is needed
+      // before adding the tombstone again.
+      tombstoneRecordDao.getDatastore().find(FullBeanImpl.class)
+                        .filter(Filters.eq(ABOUT_FIELD, tombstone.getAbout()))
+                        .delete();
       PublishToMongoDBUtils.publishRecord(null, null, tombstone, tombstoneRecordDao, true);
     } catch (IndexingException e) {
       throw new IndexerRelatedIndexingException("Could not create tombstone record '" + tombstone.getAbout() + "'.", e);
@@ -161,7 +163,7 @@ public class TombstonePersistenceV2 implements QueryableTombstonePersistence<Ful
       // Obtain the Mongo record
       final Datastore datastore = this.tombstoneRecordDao.getDatastore();
       final FullBeanImpl recordToDelete = datastore.find(FullBeanImpl.class)
-          .filter(Filters.eq(ABOUT_FIELD, rdfAbout)).first();
+                                                   .filter(Filters.eq(ABOUT_FIELD, rdfAbout)).first();
 
       // Remove mongo record and dependencies
       if (recordToDelete != null) {
