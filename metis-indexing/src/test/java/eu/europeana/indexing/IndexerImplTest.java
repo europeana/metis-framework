@@ -222,15 +222,8 @@ class IndexerImplTest {
         @Value("${mongo.tombstone.db}") String mongoTombstoneDatabase,
         @Value("${mongo.redirect.db}") String mongoRedirectDatabase,
         @Value("${metis.test.publish.solr.hosts}") String solrHost) throws SetupRelatedIndexingException, URISyntaxException {
-      mongoHost="test-acc-2-metis.eanadev.org";
-      mongoPort=27027;
-      mongoDatabase="metis-publish-acceptance";
-      mongoRedirectDatabase="metis-redirect-publish-acceptance";
-      mongoTombstoneDatabase="metis-tombstone-publish-acceptance";
-      solrHost="http://test-acc-1-metis.eanadev.org:9292/solr/search_acceptance_publish";
       IndexingSettings indexingSettings = new IndexingSettings();
       indexingSettings.addMongoHost(new InetSocketAddress(mongoHost, mongoPort));
-      indexingSettings.setMongoCredentials("","","admin");
       indexingSettings.setMongoDatabaseName(mongoDatabase);
       indexingSettings.setMongoTombstoneDatabaseName(mongoTombstoneDatabase);
       indexingSettings.setRecordRedirectDatabaseName(mongoRedirectDatabase);
@@ -275,7 +268,6 @@ class IndexerImplTest {
     SolrProperties<SetupRelatedIndexingException> solrProperties(@Value("${metis.test.publish.solr.hosts}") String solrHost)
         throws URISyntaxException, SetupRelatedIndexingException {
       SolrProperties<SetupRelatedIndexingException> solrProperties = new SolrProperties<>(SetupRelatedIndexingException::new);
-      solrHost="http://test-acc-1-metis.eanadev.org:9292/solr/search_acceptance_publish";
       solrProperties.addSolrHost(new URI(solrHost));
       return solrProperties;
     }
@@ -336,7 +328,7 @@ class IndexerImplTest {
   }
 
   @Test
-  void e2e_ecloud() throws IOException, IndexingException, SolrServerException {
+  void e2e_ecloudTestCase() throws IOException, IndexingException, SolrServerException {
     indexer.index(readFileToString("object_NLS____NLS2__RS_1________2BF8N94_sr.xml"), indexingProperties);
     solrClient.commit();
     assertDocumentInMongo("/79/object_NLS____NLS2__RS_1________2BF8N94_sr");
@@ -344,6 +336,7 @@ class IndexerImplTest {
     assertTrue(indexer.indexTombstone("/79/object_NLS____NLS2__RS_1________2BF8N94_sr", DepublicationReason.GENERIC));
     assertTrue(indexer.removeTombstone("/79/object_NLS____NLS2__RS_1________2BF8N94_sr"));
   }
+
   /**
    * Index and get tier calculations.
    *
