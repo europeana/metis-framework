@@ -30,7 +30,11 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.apache.solr.client.solrj.SolrClient;
 import org.apache.solr.client.solrj.SolrServerException;
 import org.apache.solr.client.solrj.util.ClientUtils;
@@ -187,6 +191,19 @@ class SolrIndexerIT {
     SearchPersistenceV2 indexer(SolrClient solrClient) {
       return new SearchPersistenceV2(solrClient);
     }
+  }
+
+  @Test
+  void searchWithLongIdentifierQuery() throws IndexerRelatedIndexingException {
+    String identifierClauses = IntStream.range(0, 250)
+        .mapToObj(identifierIndex -> String.format(Locale.ROOT,
+            "\"Identifier%04d catalog reference for an indexed item\"", identifierIndex))
+        .collect(Collectors.joining(" OR "));
+    String solrQuery = SolrV2Field.PROXY_DC_IDENTIFIER + ":(" + identifierClauses + ")";
+
+    SolrDocumentList solrDocuments = indexer.search(Map.of("q", solrQuery, "rows", "0"));
+
+    assertEquals(0L, solrDocuments.getNumFound());
   }
 
   /**

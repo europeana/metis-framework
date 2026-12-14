@@ -61,12 +61,11 @@ public final class RedirectPersistenceV2 implements RedirectPersistence {
   /**
    * Constructor.
    *
-   * @param mongoClientProvider Provider for record persistence. Clients that are provided from this
-   *                            object will be closed when this instance's {@link #close()} method
-   *                            is called.
+   * @param mongoClientProvider Provider for record persistence. Clients that are provided from this object will be closed when
+   * this instance's {@link #close()} method is called.
    * @param mongoRedirectDBName The specific Mongo database to connect to.
-   * @param searchPersistence   Search persistence access. Note: this instance will not take
-   *                            responsibility for closing this persistence object.
+   * @param searchPersistence Search persistence access. Note: this instance will not take responsibility for closing this
+   * persistence object.
    * @throws SetupRelatedIndexingException In the case of setup issues.
    */
   public RedirectPersistenceV2(
@@ -81,10 +80,10 @@ public final class RedirectPersistenceV2 implements RedirectPersistence {
   /**
    * Constructor.
    *
-   * @param recordRedirectDao DAO object for record redirects. Note: this instance will not take
-   *                          responsibility for closing this client.
-   * @param searchPersistence Search persistence access. Note: this instance will not take
-   *                          responsibility for closing this persistence object.
+   * @param recordRedirectDao DAO object for record redirects. Note: this instance will not take responsibility for closing this
+   * client.
+   * @param searchPersistence Search persistence access. Note: this instance will not take responsibility for closing this
+   * persistence object.
    */
   public RedirectPersistenceV2(RecordRedirectDao recordRedirectDao,
       QueryableSearchPersistence<SolrDocument, ?> searchPersistence) {
@@ -117,7 +116,7 @@ public final class RedirectPersistenceV2 implements RedirectPersistence {
 
     // Done.
     return recordsForRedirection.stream().map(Pair::getValue).min(Comparator.naturalOrder())
-        .orElse(null);
+                                .orElse(null);
   }
 
   private List<Pair<String, Date>> searchMatchingRecordForRedirection(RdfWrapper rdfWrapper,
@@ -247,13 +246,13 @@ public final class RedirectPersistenceV2 implements RedirectPersistence {
       return null;
     };
     final List<String> identifiers = rdfWrapper.getProviderProxyIdentifiers().stream()
-        .map(Identifier::getString).filter(StringUtils::isNotBlank).toList();
+                                               .map(Identifier::getString).filter(StringUtils::isNotBlank).toList();
     final List<String> titles = rdfWrapper.getProviderProxyTitles().stream()
-        .map(Title::getString).filter(StringUtils::isNotBlank).toList();
+                                          .map(Title::getString).filter(StringUtils::isNotBlank).toList();
     final List<String> descriptions = rdfWrapper.getProviderProxyDescriptions().stream()
-        .map(descriptionToString).filter(Objects::nonNull).toList();
+                                                .map(descriptionToString).filter(Objects::nonNull).toList();
     final List<String> isShownByList = rdfWrapper.getIsShownByList().stream()
-        .map(IsShownBy::getResource).filter(StringUtils::isNotBlank).toList();
+                                                 .map(IsShownBy::getResource).filter(StringUtils::isNotBlank).toList();
 
     //Create all lists that need to be combined
     firstMapOfLists.putAll(createFirstCombinationGroup(identifiers, titles, descriptions));
@@ -317,8 +316,8 @@ public final class RedirectPersistenceV2 implements RedirectPersistence {
 
   private static String generateQueryForFields(Map<String, List<String>> listsToCombine) {
     final List<String> items = listsToCombine.entrySet().stream()
-        .map(entry -> generateOrOperationFromList(entry.getKey(), entry.getValue()))
-        .filter(StringUtils::isNotBlank).toList();
+                                             .map(entry -> generateOrOperationFromList(entry.getKey(), entry.getValue()))
+                                             .filter(StringUtils::isNotBlank).toList();
     return computeJoiningQuery(items, UnaryOperator.identity(),
         Collectors.joining(" AND ", "(", ")"));
   }
@@ -353,20 +352,18 @@ public final class RedirectPersistenceV2 implements RedirectPersistence {
   private static Pair<String, List<String>> generateQueryForDatasetIds(
       List<String> datasetIdsToRedirectFrom, String recordId) {
     String combinedQueryForRedirectedDatasetIds = null;
-    List<String> concatenatedDatasetRecordIds = new ArrayList<>();
+    List<String> candidateRecordIds = new ArrayList<>();
     //Check matches with older dataset identifiers
     if (!CollectionUtils.isEmpty(datasetIdsToRedirectFrom)) {
       final List<String> filteredItems = getFilteredItems(datasetIdsToRedirectFrom);
 
-      concatenatedDatasetRecordIds = filteredItems.stream().map(
-                                                      datasetIdForRedirection -> String.format("\"/%s/%s\"", datasetIdForRedirection, recordId))
-                                                  .toList();
+      candidateRecordIds = filteredItems
+          .stream().map(datasetIdForRedirection -> String.format("/%s/%s", datasetIdForRedirection, recordId)).toList();
 
-      combinedQueryForRedirectedDatasetIds = computeJoiningQuery(concatenatedDatasetRecordIds,
-          UnaryOperator.identity(),
-          Collectors.joining(" OR ", String.format("%s:(\"", SolrV2Field.EUROPEANA_ID), "\")"));
+      combinedQueryForRedirectedDatasetIds = generateOrOperationFromList(
+          SolrV2Field.EUROPEANA_ID.toString(), candidateRecordIds);
     }
-    return ImmutablePair.of(combinedQueryForRedirectedDatasetIds, concatenatedDatasetRecordIds);
+    return ImmutablePair.of(combinedQueryForRedirectedDatasetIds, candidateRecordIds);
   }
 
   /**

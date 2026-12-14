@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.TimeZone;
 import org.apache.solr.client.solrj.SolrClient;
+import org.apache.solr.client.solrj.SolrRequest.METHOD;
 import org.apache.solr.client.solrj.SolrServerException;
 import org.apache.solr.client.solrj.response.QueryResponse;
 import org.apache.solr.client.solrj.util.ClientUtils;
@@ -84,7 +85,8 @@ public class SearchPersistenceV2
     final MapSolrParams queryParams = new MapSolrParams(queryParamMap);
     final QueryResponse response;
     try {
-      response = retryableExternalRequestForNetworkExceptionsThrowing(() -> solrClient.query(queryParams));
+      response = retryableExternalRequestForNetworkExceptionsThrowing(
+          () -> solrClient.query(queryParams, METHOD.POST));
     } catch (Exception e) {
       throw new IndexerRelatedIndexingException(SOLR_SERVER_SEARCH_ERROR, e);
     }
