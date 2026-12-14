@@ -1,4 +1,4 @@
-FROM eclipse-temurin:21-jre@sha256:6685f53f44eb3e4878625c6995e05384066e9d400df2eb18fcc7888740492ec7
+FROM eclipse-temurin:21-jre@sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b
 
 ARG METIS_RUNTIME_ID=4004
 RUN groupadd --gid "$METIS_RUNTIME_ID" metis \
