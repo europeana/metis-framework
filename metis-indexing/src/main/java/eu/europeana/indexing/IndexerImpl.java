@@ -120,8 +120,12 @@ public class IndexerImpl<T> implements Indexer<T> {
   @Override
   public boolean remove(String rdfAbout) throws IndexerRelatedIndexingException {
     return retryableExternalRequestForNetworkExceptionsThrowing(() -> {
+      LOGGER.info("Removing record: {} ...", rdfAbout);
       this.persistenceAccess.getSearchPersistence().removeRecord(rdfAbout);
-      return this.persistenceAccess.getRecordPersistence().removeRecord(rdfAbout);
+      LOGGER.info("Removed record: {} from search engine", rdfAbout);
+      boolean result = this.persistenceAccess.getRecordPersistence().removeRecord(rdfAbout);
+      LOGGER.info("Removed record: {} from DB, result: {}", rdfAbout, result);
+      return result;
     });
   }
 
@@ -133,22 +137,32 @@ public class IndexerImpl<T> implements Indexer<T> {
 
   @Override
   public boolean removeTombstone(String rdfAbout) throws IndexingException {
-    return retryableExternalRequestForNetworkExceptionsThrowing(
-        () -> this.persistenceAccess.getTombstonePersistence().removeTombstone(rdfAbout));
+    return retryableExternalRequestForNetworkExceptionsThrowing(() -> {
+      LOGGER.info("Removed tombstone of record: {} ...", rdfAbout);
+      boolean result = this.persistenceAccess.getTombstonePersistence().removeTombstone(rdfAbout);
+      LOGGER.info("Removed tombstone of record: {} from DB, result: {}", rdfAbout, result);
+      return result;
+    });
   }
 
   @Override
   public boolean indexTombstone(String rdfAbout, DepublicationReason reason) throws IndexingException {
-    return this.persistenceAccess.getTombstonePersistence().saveTombstoneForLiveRecord(rdfAbout, reason);
+    LOGGER.info("Saving tombstone of record: {} ...", rdfAbout);
+    boolean result = this.persistenceAccess.getTombstonePersistence().saveTombstoneForLiveRecord(rdfAbout, reason);
+    LOGGER.info("Saved tombstone of record: {} in DB, result: {}", rdfAbout, result);
+    return result;
   }
 
   @Override
   public int removeAll(String datasetId, Date maxRecordDate)
       throws IndexerRelatedIndexingException {
     final Long totalRemoved = retryableExternalRequestForNetworkExceptionsThrowing(() -> {
+      LOGGER.info("Removing dataset: {} records, with maxRecordDate: {} ...", datasetId, maxRecordDate);
       final long count = this.persistenceAccess.getRecordPersistence()
           .removeDataset(datasetId, maxRecordDate);
+      LOGGER.info("Removed dataset: {} records, with maxRecordDate: {} from DB ", datasetId, maxRecordDate);
       this.persistenceAccess.getSearchPersistence().removeDataset(datasetId, maxRecordDate);
+      LOGGER.info("Removed dataset: {} records, with maxRecordDate: {} from search engine", datasetId, maxRecordDate);
       return count;
     });
     return Math.toIntExact(totalRemoved);
@@ -181,10 +195,13 @@ public class IndexerImpl<T> implements Indexer<T> {
       boolean performRedirects, boolean preserveUpdateAndCreateTimesFromRdf) throws IndexingException {
     final Date createdDate = performRedirects ? this.persistenceAccess.getRedirectPersistence()
         .performRedirection(rdf, recordDate, datasetIdsToRedirectFrom) : null;
+    LOGGER.info("Indexing record: {} ...", rdf.getAbout());
     final ComputedDates computedDates = this.persistenceAccess.getRecordPersistence()
         .saveRecord(rdf, preserveUpdateAndCreateTimesFromRdf, recordDate, createdDate);
+    LOGGER.info("Saved record: {} in DB, computedDates: {}", rdf.getAbout(), computedDates);
     this.persistenceAccess.getSearchPersistence().saveRecord(rdf, computedDates.updatedDate(),
         computedDates.createdDate());
+    LOGGER.info("Saved record: {} in search engine", rdf.getAbout());
   }
 
   private void indexRecords(List<RDF> records, IndexingProperties properties,
