@@ -1,7 +1,6 @@
 package eu.europeana.indexing.record.v2;
 
 import com.mongodb.client.MongoClient;
-import dev.morphia.Datastore;
 import dev.morphia.DeleteOptions;
 import dev.morphia.query.FindOptions;
 import dev.morphia.query.Query;
@@ -86,8 +85,7 @@ public class RecordPersistenceV2 implements QueryableRecordPersistence<FullBeanI
 
   @Override
   public FullBeanImpl getRecord(String rdfAbout) {
-    return recordDao.getDatastore().find(FullBeanImpl.class)
-        .filter(Filters.eq(ABOUT_FIELD, rdfAbout)).first();
+    return PublishToMongoDBUtils.findRecord(recordDao.getDatastore(), rdfAbout);
   }
 
   @Override
@@ -115,7 +113,7 @@ public class RecordPersistenceV2 implements QueryableRecordPersistence<FullBeanI
     if (recordDao == null) {
       throw new UnsupportedOperationException();
     }
-    return PublishToMongoDBUtils.publishRecord(recordDate, createdDate, convertRDFToFullBean(rdf),
+    return PublishToMongoDBUtils.publishRecord(recordDate, createdDate, () -> convertRDFToFullBean(rdf),
         recordDao, preserveUpdateAndCreateTimesFromRdf);
   }
 
@@ -177,24 +175,7 @@ public class RecordPersistenceV2 implements QueryableRecordPersistence<FullBeanI
   @Override
   public boolean removeRecord(String rdfAbout) throws IndexerRelatedIndexingException {
     try {
-
-      // Obtain the Mongo record
-      final Datastore datastore = recordDao.getDatastore();
-      final FullBeanImpl recordToDelete = datastore.find(FullBeanImpl.class)
-          .filter(Filters.eq(ABOUT_FIELD, rdfAbout)).first();
-
-      // Remove mongo record and dependencies
-      if (recordToDelete != null) {
-        datastore.delete(recordToDelete);
-        recordToDelete.getAggregations().forEach(datastore::delete);
-        datastore.delete(recordToDelete.getEuropeanaAggregation());
-        recordToDelete.getProvidedCHOs().forEach(datastore::delete);
-        recordToDelete.getProxies().forEach(datastore::delete);
-      }
-
-      // Done
-      return recordToDelete != null;
-
+      return PublishToMongoDBUtils.removeRecord(recordDao, rdfAbout);
     } catch (RuntimeException e) {
       throw new IndexerRelatedIndexingException("Could not remove record '" + rdfAbout + "'.", e);
     }

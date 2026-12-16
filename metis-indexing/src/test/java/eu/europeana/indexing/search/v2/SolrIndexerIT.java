@@ -7,9 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import eu.europeana.indexing.IndexerPreprocessor;
 import eu.europeana.indexing.IndexingProperties;
 import eu.europeana.indexing.base.IndexingTestUtils;
-import eu.europeana.indexing.base.TestContainer;
-import eu.europeana.indexing.base.TestContainerFactoryIT;
-import eu.europeana.indexing.base.TestContainerType;
+import eu.europeana.indexing.base.SolrTestContainersConfiguration;
 import eu.europeana.indexing.common.persistence.solr.v2.SolrV2Field;
 import eu.europeana.indexing.exception.IndexerRelatedIndexingException;
 import eu.europeana.indexing.exception.IndexingException;
@@ -78,8 +76,7 @@ class SolrIndexerIT {
    */
   @DynamicPropertySource
   public static void dynamicProperties(DynamicPropertyRegistry registry) {
-    TestContainer solrContainerIT = TestContainerFactoryIT.getContainer(TestContainerType.SOLR);
-    solrContainerIT.dynamicProperties(registry);
+    SolrTestContainersConfiguration.dynamicProperties(registry);
   }
 
   private SolrDocument flushAndAssertDocumentInSolr(String expectedId, int expectedSize)
