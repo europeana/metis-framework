@@ -1,95 +1,54 @@
 package eu.europeana.indexing.base;
 
-import eu.europeana.metis.utils.TempFileUtils;
-import java.io.File;
 import java.io.IOException;
-import java.net.MalformedURLException;
-import java.net.URI;
-import java.util.List;
-import org.apache.commons.io.FileUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.core.io.UrlResource;
+import java.util.Map;
+import org.apache.solr.client.solrj.SolrServerException;
+import org.apache.solr.client.solrj.impl.HttpJdkSolrClient;
+import org.apache.solr.client.solrj.request.CollectionAdminRequest;
+import org.apache.solr.client.solrj.request.ConfigSetAdminRequest;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.context.DynamicPropertyRegistry;
-import org.testcontainers.images.builder.ImageFromDockerfile;
+import org.testcontainers.solr.SolrContainer;
+import org.testcontainers.utility.MountableFile;
 
 public final class SolrTestContainersConfiguration {
 
-  private static final Logger LOGGER = LoggerFactory.getLogger(SolrTestContainersConfiguration.class);
-
-  private static final SolrMetisContainer solrContainer;
-  public static final String SOLR_VERSION = "solr:9.10.1-slim";
   public static final String SOLR_COLLECTION_NAME = "solr_publish_test";
+  private static final String CONFIG_SET = "metadata";
+  private static final String ALIAS_PLUGIN = "searchcomponent-alias-1.0-SNAPSHOT.jar";
+  private static final SolrContainer SOLR = new SolrContainer("solr:9.10.1-slim")
+      .withZookeeper(true)
+      .withCollection(SOLR_COLLECTION_NAME)
+      .withCopyFileToContainer(MountableFile.forClasspathResource("solr/" + ALIAS_PLUGIN), "/opt/solr/lib/" + ALIAS_PLUGIN);
 
-  private static final String GITHUB_RAW_BASE_URL = "https://raw.githubusercontent.com/europeana/search/refs/heads/upgrade_solr9.10/solr_confs/metadata/conf/";
-  private static final String QUERY_ALIASES_FILE = "query_aliases.xml";
-  private static final String GITHUB_RAW_QUERY_ALIASES_CONFIG_URL = GITHUB_RAW_BASE_URL + QUERY_ALIASES_FILE;
-  private static final String GITHUB_RAW_ENUMS_CONFIG_URL = GITHUB_RAW_BASE_URL + "enumsConfig.xml";
-  private static final String GITHUB_RAW_ELEVATE_CONFIG_URL = GITHUB_RAW_BASE_URL + "elevate.xml";
-  private static final String GITHUB_RAW_SOLR_SCHEMA_URL = GITHUB_RAW_BASE_URL + "schema.xml";
-  private static final String GITHUB_RAW_SOLR_CONFIG_URL = GITHUB_RAW_BASE_URL + "solrconfig.xml";
-  private static final String ALIASING_LIB_JAR = "searchcomponent-alias-1.0-SNAPSHOT.jar";
-  private static final String ALIASING_LIB_CONTAINER_PATH = "/opt/solr/lib/" + ALIASING_LIB_JAR;
-  private static final String ALIASING_LIB_RESOURCE_PATH = "solr/" + ALIASING_LIB_JAR;
-  private static final String QUERY_ALIASES_PATH =
-      "/var/solr/data/solr_publish_test_shard1_replica_n1/conf/" + QUERY_ALIASES_FILE;
-  private static final String FILE_PERMISSIONS = "644";
-  private static final String OWNERSHIP_COMMAND = "mkdir -p /opt/solr/data && chown -R solr:solr /opt/solr/";
+  static {
+    SOLR.start();
+    try (HttpJdkSolrClient adminClient = new HttpJdkSolrClient.Builder(solrUrl()).build()) {
+      // Switch the collection to the complete ZooKeeper configset, as in production.
+      new ConfigSetAdminRequest.Upload().setConfigSetName(CONFIG_SET)
+          .setUploadFile(new ClassPathResource("solr/metadata.zip").getFile().toPath(), "application/octet-stream")
+          .process(adminClient);
+      CollectionAdminRequest.modifyCollection(SOLR_COLLECTION_NAME, Map.of("collection.configName", CONFIG_SET))
+          .process(adminClient);
+    } catch (IOException | SolrServerException exception) {
+      throw new IllegalStateException("Could not configure Solr collection " + SOLR_COLLECTION_NAME, exception);
+    }
+  }
 
-  /**
-   * Instantiates a new Solr container it.
-   */
   private SolrTestContainersConfiguration() {
   }
 
-  static {
-    try {
-      File temp = TempFileUtils.createSecureTempFile("query_aliases", ".xml").toFile();
-      FileUtils.copyURLToFile(new UrlResource(URI.create(GITHUB_RAW_QUERY_ALIASES_CONFIG_URL)).getURL(), temp);
-      ImageFromDockerfile image = new ImageFromDockerfile()
-          .withDockerfileFromBuilder(builder ->
-              builder.from(SOLR_VERSION)
-                     .user("root")
-                     .copy(ALIASING_LIB_JAR, ALIASING_LIB_CONTAINER_PATH)
-                     .copy(QUERY_ALIASES_FILE, QUERY_ALIASES_PATH)
-                     .run(OWNERSHIP_COMMAND)
-                     .user("solr")
-                     .build())
-          .withFileFromFile(QUERY_ALIASES_FILE, temp, Integer.parseInt(FILE_PERMISSIONS, 8))
-          .withFileFromClasspath(ALIASING_LIB_JAR, ALIASING_LIB_RESOURCE_PATH);
-
-      solrContainer = new SolrMetisContainer(image)
-          .withCollection(SOLR_COLLECTION_NAME)
-          .withConfiguration("test", new UrlResource(URI.create(GITHUB_RAW_SOLR_CONFIG_URL)).getURL())
-          .withSchema(new UrlResource(URI.create(GITHUB_RAW_SOLR_SCHEMA_URL)).getURL())
-          .withConfigSchemaFiles(List.of(new UrlResource(URI.create(GITHUB_RAW_ENUMS_CONFIG_URL)).getURL(),
-              new UrlResource(URI.create(GITHUB_RAW_QUERY_ALIASES_CONFIG_URL)).getURL(),
-              new UrlResource(URI.create(GITHUB_RAW_ELEVATE_CONFIG_URL)).getURL()));
-
-    } catch (MalformedURLException e) {
-      throw new RuntimeException("Failed to create SolrMetisContainer due to malformed URL", e);
-    } catch (IOException e) {
-      throw new RuntimeException(e);
-    }
-
-    solrContainer.start();
-
-    logConfiguration();
+  private static String solrUrl() {
+    return "http://" + SOLR.getHost() + ":" + SOLR.getSolrPort() + "/solr";
   }
 
-  private static void logConfiguration() {
-    LOGGER.info("Solr container created:");
-    LOGGER.info("Host: {}", solrContainer.getHost());
-    LOGGER.info("Port: {}", solrContainer.getSolrPort());
+  public static String getZookeeperAddress() {
+    return SOLR.getHost() + ":" + SOLR.getZookeeperPort();
   }
 
   public static void dynamicProperties(DynamicPropertyRegistry registry) {
-    registry.add("spring.data.solr.port", solrContainer::getSolrPort);
-    registry.add("spring.data.solr.host", solrContainer::getHost);
-
-    String solrUrlHost =
-        "http://" + solrContainer.getHost() + ":" + solrContainer.getSolrPort() + "/solr/" + SOLR_COLLECTION_NAME;
-
-    registry.add("metis.test.publish.solr.hosts", () -> solrUrlHost);
+    registry.add("spring.data.solr.port", SOLR::getSolrPort);
+    registry.add("spring.data.solr.host", SOLR::getHost);
+    registry.add("metis.test.publish.solr.hosts", () -> solrUrl() + "/" + SOLR_COLLECTION_NAME);
   }
 }
