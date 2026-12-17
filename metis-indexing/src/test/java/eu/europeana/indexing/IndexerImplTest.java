@@ -15,9 +15,8 @@ import eu.europeana.corelib.definitions.edm.beans.FullBean;
 import eu.europeana.corelib.solr.bean.impl.FullBeanImpl;
 import eu.europeana.indexing.IndexerImplTest.IndexerImplLocalConfigTest;
 import eu.europeana.indexing.base.IndexingTestUtils;
-import eu.europeana.indexing.base.TestContainer;
-import eu.europeana.indexing.base.TestContainerFactoryIT;
-import eu.europeana.indexing.base.TestContainerType;
+import eu.europeana.indexing.base.MongoTestContainersConfiguration;
+import eu.europeana.indexing.base.SolrTestContainersConfiguration;
 import eu.europeana.indexing.common.contract.QueryableRecordPersistence;
 import eu.europeana.indexing.common.contract.QueryableTombstonePersistence;
 import eu.europeana.indexing.common.persistence.solr.v2.SolrV2Field;
@@ -116,10 +115,8 @@ class IndexerImplTest {
    */
   @DynamicPropertySource
   public static void dynamicProperties(DynamicPropertyRegistry registry) {
-    TestContainer solrContainerIT = TestContainerFactoryIT.getContainer(TestContainerType.SOLR);
-    solrContainerIT.dynamicProperties(registry);
-    TestContainer mongoContainerIT = TestContainerFactoryIT.getContainer(TestContainerType.MONGO);
-    mongoContainerIT.dynamicProperties(registry);
+    SolrTestContainersConfiguration.dynamicProperties(registry);
+    MongoTestContainersConfiguration.dynamicProperties(registry);
   }
 
   @BeforeEach
@@ -241,7 +238,7 @@ class IndexerImplTest {
      */
     @Bean
     SettingsPersistenceAccess settingsConnectionProvider(IndexingSettings settings)
-        throws SetupRelatedIndexingException, IndexerRelatedIndexingException {
+        throws SetupRelatedIndexingException {
       return Mockito.spy(new SettingsPersistenceAccess(settings));
     }
 
