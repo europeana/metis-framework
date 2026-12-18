@@ -3,11 +3,11 @@ package eu.europeana.indexing.redirect.v2;
 import com.mongodb.client.MongoClient;
 import eu.europeana.indexing.common.contract.QueryableSearchPersistence;
 import eu.europeana.indexing.common.contract.RedirectPersistence;
+import eu.europeana.indexing.common.persistence.solr.v2.SolrV2Field;
 import eu.europeana.indexing.exception.IndexerRelatedIndexingException;
 import eu.europeana.indexing.exception.IndexingException;
 import eu.europeana.indexing.exception.RecordRelatedIndexingException;
 import eu.europeana.indexing.exception.SetupRelatedIndexingException;
-import eu.europeana.indexing.common.persistence.solr.v2.SolrV2Field;
 import eu.europeana.indexing.utils.RdfWrapper;
 import eu.europeana.metis.mongo.connection.MongoClientProvider;
 import eu.europeana.metis.mongo.dao.RecordRedirectDao;
@@ -123,9 +123,10 @@ public final class RedirectPersistenceV2 implements RedirectPersistence {
       List<String> datasetIdsToRedirectFrom) throws IndexingException {
 
     //The incoming structure of the identifier is /datasetId/recordId
-    final String[] splitRecordIdentifier = rdfWrapper.getAbout().split("/");
-    String datasetId = splitRecordIdentifier[1];
-    String recordId = splitRecordIdentifier[2];
+    final String rdfAbout = StringUtils.defaultString(rdfWrapper.getAbout());
+    final String[] splitRecordIdentifier = rdfAbout.split("/");
+    final String datasetId = splitRecordIdentifier.length == 3? splitRecordIdentifier[1]: "";
+    final String recordId = splitRecordIdentifier.length == 3? splitRecordIdentifier[2]: "";
 
     //Create combinations of all rules into one query
     final Pair<String, List<String>> queryForDatasetIdsAndConcatenatedIds = generateQueryForDatasetIds(
