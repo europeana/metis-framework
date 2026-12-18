@@ -123,7 +123,7 @@ public final class RedirectPersistenceV2 implements RedirectPersistence {
       List<String> datasetIdsToRedirectFrom) throws IndexingException {
 
     //The incoming structure of the identifier is /datasetId/recordId
-    final String rdfAbout = rdfWrapper.getAbout() == null ? "" : rdfWrapper.getAbout();
+    final String rdfAbout = StringUtils.defaultString(rdfWrapper.getAbout());
     final String[] splitRecordIdentifier = rdfAbout.split("/");
     final String datasetId = splitRecordIdentifier.length == 3? splitRecordIdentifier[1]: "";
     final String recordId = splitRecordIdentifier.length == 3? splitRecordIdentifier[2]: "";
