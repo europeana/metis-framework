@@ -1,11 +1,14 @@
 package eu.europeana.metis.mediaprocessing.exception;
 
+import java.io.Serial;
+
 /**
  * This exception represents a problem that occurred during media extraction.
  */
 public class MediaExtractionException extends Exception {
 
   /** This class implements {@link java.io.Serializable}. **/
+  @Serial
   private static final long serialVersionUID = -5753149269891298793L;
 
   /**
