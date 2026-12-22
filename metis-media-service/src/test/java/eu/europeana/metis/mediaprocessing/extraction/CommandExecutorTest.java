@@ -24,7 +24,7 @@ import eu.europeana.metis.mediaprocessing.extraction.CommandExecutor.ProcessFact
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -36,12 +36,12 @@ import org.junit.jupiter.api.Test;
 class CommandExecutorTest {
 
   private static final List<String> COMMAND_INPUT = Collections.singletonList("Command input");
-  private static final String COMMAND_OUTPUT = "Command output";
-  private static final String ERROR_OUTPUT = "Error output";
+  private static final String COMMAND_OUTPUT = "commandOutputΑθήνα";
+  private static final String ERROR_OUTPUT = "errorOutputΑθήνα";
   private static final Supplier<InputStream> COMMAND_OUTPUT_STREAM = () -> new ByteArrayInputStream(
-      COMMAND_OUTPUT.getBytes(Charset.defaultCharset()));
+      COMMAND_OUTPUT.getBytes(StandardCharsets.UTF_8));
   private static final Supplier<InputStream> ERROR_OUTPUT_STREAM = () -> new ByteArrayInputStream(
-      ERROR_OUTPUT.getBytes(Charset.defaultCharset()));
+      ERROR_OUTPUT.getBytes(StandardCharsets.UTF_8));
   private static final Supplier<InputStream> EMPTY_STREAM = () -> new ByteArrayInputStream(
       new byte[0]);
   private static final int TIMEOUT = 60;
@@ -122,8 +122,9 @@ class CommandExecutorTest {
     doReturn(ERROR_OUTPUT_STREAM.get()).when(process).getErrorStream();
 
     // Perform call
-    assertThrows(MediaExtractionException.class,
+    final MediaExtractionException mediaExtractionException = assertThrows(MediaExtractionException.class,
         () -> commandExecutor.executeInternal(COMMAND_INPUT, emptyMap(), false, MediaExtractionException::new));
+    assertEquals("External process returned error content:\n" + ERROR_OUTPUT, mediaExtractionException.getMessage());
   }
 
   @Test

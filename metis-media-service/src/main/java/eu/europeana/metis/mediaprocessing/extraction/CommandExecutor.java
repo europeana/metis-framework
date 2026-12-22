@@ -2,7 +2,7 @@ package eu.europeana.metis.mediaprocessing.extraction;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -121,7 +121,7 @@ public class CommandExecutor {
       error = null;
     } else {
       try (InputStream errorStream = process.getErrorStream()) {
-        final String errorStreamContents = IOUtils.toString(errorStream, Charset.defaultCharset());
+        final String errorStreamContents = IOUtils.toString(errorStream, StandardCharsets.UTF_8);
         error = StringUtils.isBlank(errorStreamContents) ? null : errorStreamContents;
       }
     }
@@ -137,7 +137,7 @@ public class CommandExecutor {
 
     // Read process output into lines.
     try (InputStream in = process.getInputStream()) {
-      return IOUtils.toString(in, Charset.defaultCharset());
+      return IOUtils.toString(in, StandardCharsets.UTF_8);
     }
   }
 
