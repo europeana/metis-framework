@@ -1,8 +1,5 @@
 package eu.europeana.indexing.record.v2.property;
 
-import static eu.europeana.metis.network.ExternalRequestUtil.retryableExternalRequest;
-
-import com.mongodb.MongoWriteException;
 import dev.morphia.UpdateOptions;
 import dev.morphia.query.Query;
 import dev.morphia.query.updates.UpdateOperator;
@@ -14,12 +11,10 @@ import eu.europeana.corelib.edm.model.metainfo.WebResourceMetaInfoImpl;
 import eu.europeana.corelib.solr.entity.WebResourceImpl;
 import eu.europeana.indexing.record.v2.entity.WebResourceInformation;
 import eu.europeana.metis.mongo.dao.RecordDao;
-import eu.europeana.metis.network.ExternalRequestUtil;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -45,18 +40,11 @@ class MongoPropertyUpdaterImpl<T> implements MongoPropertyUpdater<T> {
   private static final Comparator<AbstractEdmEntity> ENTITY_COMPARATOR = Comparator
       .comparing(AbstractEdmEntity::getAbout);
 
-  private static final Map<Class<?>, String> retryExceptions;
-
   private final T current;
   private final T updated;
   private final RecordDao mongoServer;
   private final List<UpdateOperator> updateOperators;
   private final Supplier<Query<T>> queryCreator;
-
-  static {
-    retryExceptions = new HashMap<>(ExternalRequestUtil.UNMODIFIABLE_MAP_WITH_NETWORK_EXCEPTIONS);
-    retryExceptions.put(MongoWriteException.class, "E11000 duplicate key error collection");
-  }
 
   MongoPropertyUpdaterImpl(T current, T updated, RecordDao mongoServer,
       List<UpdateOperator> updateOperators, Supplier<Query<T>> queryCreator) {
@@ -280,7 +268,7 @@ class MongoPropertyUpdaterImpl<T> implements MongoPropertyUpdater<T> {
     final UpdateOperator[] updateOperatorsArray = this.updateOperators.toArray(UpdateOperator[]::new);
     final UpdateOptions updateOptions = new UpdateOptions().upsert(true).multi(true);
     final Query<T> update = queryCreator.get();
-    retryableExternalRequest(() -> update.update(updateOptions, updateOperatorsArray), retryExceptions);
+    update.update(updateOptions, updateOperatorsArray);
     return queryCreator.get().first();
   }
 }

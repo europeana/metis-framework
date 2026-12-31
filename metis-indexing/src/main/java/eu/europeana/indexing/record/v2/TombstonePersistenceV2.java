@@ -3,8 +3,6 @@ package eu.europeana.indexing.record.v2;
 import static java.lang.String.format;
 
 import com.mongodb.client.MongoClient;
-import dev.morphia.Datastore;
-import dev.morphia.query.filters.Filters;
 import eu.europeana.corelib.solr.bean.impl.FullBeanImpl;
 import eu.europeana.indexing.common.contract.QueryableRecordPersistence;
 import eu.europeana.indexing.common.contract.QueryableTombstonePersistence;
@@ -30,8 +28,6 @@ import org.slf4j.LoggerFactory;
 public class TombstonePersistenceV2 implements QueryableTombstonePersistence<FullBeanImpl> {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(TombstonePersistenceV2.class);
-
-  private static final String ABOUT_FIELD = "about";
 
   private final MongoClient mongoClientToClose;
   private final RecordDao tombstoneRecordDao;
@@ -125,11 +121,11 @@ public class TombstonePersistenceV2 implements QueryableTombstonePersistence<Ful
 
   private void saveTombstone(FullBeanImpl fullBean, DepublicationReason reason)
       throws IndexingException {
-    final FullBeanImpl tombstone = TombstoneUtil.prepareTombstoneFullbean(fullBean, reason);
     try {
-      PublishToMongoDBUtils.publishRecord(null, null, tombstone, tombstoneRecordDao, true);
+      PublishToMongoDBUtils.publishRecord(null, null,
+          () -> TombstoneUtil.prepareTombstoneFullbean(fullBean, reason), tombstoneRecordDao, true);
     } catch (IndexingException e) {
-      throw new IndexerRelatedIndexingException("Could not create tombstone record '" + tombstone.getAbout() + "'.", e);
+      throw new IndexerRelatedIndexingException("Could not create tombstone record '" + fullBean.getAbout() + "'.", e);
     }
   }
 
@@ -150,31 +146,13 @@ public class TombstonePersistenceV2 implements QueryableTombstonePersistence<Ful
 
   @Override
   public FullBeanImpl getTombstone(String rdfAbout) {
-    final Datastore datastore = this.tombstoneRecordDao.getDatastore();
-    return datastore.find(FullBeanImpl.class).filter(Filters.eq(ABOUT_FIELD, rdfAbout)).first();
+    return PublishToMongoDBUtils.findRecord(tombstoneRecordDao.getDatastore(), rdfAbout);
   }
 
   @Override
   public boolean removeTombstone(String rdfAbout) throws IndexerRelatedIndexingException {
     try {
-
-      // Obtain the Mongo record
-      final Datastore datastore = this.tombstoneRecordDao.getDatastore();
-      final FullBeanImpl recordToDelete = datastore.find(FullBeanImpl.class)
-          .filter(Filters.eq(ABOUT_FIELD, rdfAbout)).first();
-
-      // Remove mongo record and dependencies
-      if (recordToDelete != null) {
-        datastore.delete(recordToDelete);
-        recordToDelete.getAggregations().forEach(datastore::delete);
-        datastore.delete(recordToDelete.getEuropeanaAggregation());
-        recordToDelete.getProvidedCHOs().forEach(datastore::delete);
-        recordToDelete.getProxies().forEach(datastore::delete);
-      }
-
-      // Done
-      return recordToDelete != null;
-
+      return PublishToMongoDBUtils.removeRecord(tombstoneRecordDao, rdfAbout);
     } catch (RuntimeException e) {
       throw new IndexerRelatedIndexingException("Could not remove tombstone '" + rdfAbout + "'.", e);
     }

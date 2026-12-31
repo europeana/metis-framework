@@ -7,9 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import eu.europeana.indexing.IndexerPreprocessor;
 import eu.europeana.indexing.IndexingProperties;
 import eu.europeana.indexing.base.IndexingTestUtils;
-import eu.europeana.indexing.base.TestContainer;
-import eu.europeana.indexing.base.TestContainerFactoryIT;
-import eu.europeana.indexing.base.TestContainerType;
+import eu.europeana.indexing.base.SolrTestContainersConfiguration;
 import eu.europeana.indexing.common.persistence.solr.v2.SolrV2Field;
 import eu.europeana.indexing.exception.IndexerRelatedIndexingException;
 import eu.europeana.indexing.exception.IndexingException;
@@ -32,14 +30,17 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.apache.solr.client.solrj.SolrClient;
 import org.apache.solr.client.solrj.SolrServerException;
+import org.apache.solr.client.solrj.impl.CloudSolrClient;
 import org.apache.solr.client.solrj.util.ClientUtils;
 import org.apache.solr.common.SolrDocument;
 import org.apache.solr.common.SolrDocumentList;
+import org.apache.solr.common.SolrInputDocument;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.slf4j.Logger;
@@ -78,8 +79,7 @@ class SolrIndexerIT {
    */
   @DynamicPropertySource
   public static void dynamicProperties(DynamicPropertyRegistry registry) {
-    TestContainer solrContainerIT = TestContainerFactoryIT.getContainer(TestContainerType.SOLR);
-    solrContainerIT.dynamicProperties(registry);
+    SolrTestContainersConfiguration.dynamicProperties(registry);
   }
 
   private SolrDocument flushAndAssertDocumentInSolr(String expectedId, int expectedSize)
@@ -190,6 +190,38 @@ class SolrIndexerIT {
     @Bean
     SearchPersistenceV2 indexer(SolrClient solrClient) {
       return new SearchPersistenceV2(solrClient);
+    }
+  }
+
+  @Test
+  void discoversMetadataConfigSetThroughZookeeper() throws IOException {
+    final String zookeeperAddress = SolrTestContainersConfiguration.getZookeeperAddress();
+    try (CloudSolrClient cloudSolrClient = new CloudSolrClient.Builder(List.of(zookeeperAddress), Optional.empty()).build()) {
+      assertEquals("metadata", cloudSolrClient.getClusterStateProvider()
+          .getCollection(SolrTestContainersConfiguration.SOLR_COLLECTION_NAME).getConfigName());
+    }
+  }
+
+  @Test
+  void expandsArchaeologyCollectionAlias() throws SolrServerException, IOException, IndexerRelatedIndexingException {
+    final SolrInputDocument archaeologyRecord = new SolrInputDocument();
+    archaeologyRecord.setField("europeana_id", "archaeologyRecordId1");
+    archaeologyRecord.setField("proxy_dcterms_isPartOf", "Europeana Archaeology");
+    final SolrInputDocument unrelatedRecord = new SolrInputDocument();
+    unrelatedRecord.setField("europeana_id", "unrelatedRecordId1");
+    unrelatedRecord.setField("proxy_dcterms_isPartOf", "unrelatedCollection");
+
+    try {
+      solrClient.add(List.of(archaeologyRecord, unrelatedRecord));
+      solrClient.commit();
+      final String testRecords = "europeana_id:(archaeologyRecordId1 OR unrelatedRecordId1)";
+      assertEquals(2, indexer.search(Map.of("q", testRecords)).getNumFound());
+      final SolrDocumentList aliasMatches = indexer.search(Map.of("q", "collection:archaeology", "fq", testRecords));
+      assertEquals(1, aliasMatches.getNumFound());
+      assertEquals("archaeologyRecordId1", aliasMatches.getFirst().getFieldValue("europeana_id"));
+    } finally {
+      solrClient.deleteById(List.of("archaeologyRecordId1", "unrelatedRecordId1"));
+      solrClient.commit();
     }
   }
 
