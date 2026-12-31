@@ -30,20 +30,19 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.apache.commons.lang3.tuple.Pair;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 
 /**
  * The default implementation for the enrichment functionality.
  */
+@Slf4j
 public class EnricherImpl implements Enricher {
 
-  private static final Logger LOGGER = LoggerFactory.getLogger(EnricherImpl.class);
   private static final List<HttpStatus> WARNING_STATUSES = Arrays.stream(HttpStatus.values())
                                                                  .filter(httpStatus ->
                                                                      httpStatus.value() >= HttpStatus.MULTIPLE_CHOICES.value()
@@ -93,12 +92,12 @@ public class EnricherImpl implements Enricher {
     final HashSet<Report> reports = new HashSet<>();
 
     // Extract values and references from the RDF for enrichment
-    LOGGER.debug("Extracting values and references from RDF for enrichment...");
+    log.debug("Extracting values and references from RDF for enrichment...");
     final Set<SearchTermContext> searchTerms = recordParser.parseSearchTerms(rdf);
     final Set<ReferenceTermContext> references = recordParser.parseReferences(rdf);
 
     // Get the information with which to enrich the RDF using the extracted values and references
-    LOGGER.debug("Using extracted values and references to gather enrichment information...");
+    log.debug("Using extracted values and references to gather enrichment information...");
     final Pair<Map<SearchTermContext, List<EnrichmentBase>>, Set<Report>> enrichedValues = enrichValues(searchTerms);
     final Pair<Map<ReferenceTermContext, List<EnrichmentBase>>, Set<Report>> enrichedReferences = enrichReferences(
         references);
@@ -110,7 +109,7 @@ public class EnricherImpl implements Enricher {
     // Merge the acquired information into the RDF. We are fine overwriting links: we should not
     // have dereferenced any fields subject to replacement, and the outcome of this enrichment or
     // coreferencing should always be a Europeana entity (which we prefer over external entities).
-    LOGGER.debug("Merging Enrichment Information...");
+    log.debug("Merging Enrichment Information...");
     if (enrichedValues.getLeft() != null) {
       for (Entry<SearchTermContext, List<EnrichmentBase>> entry : enrichedValues.getLeft().entrySet()) {
         entityMergeEngine.mergeEntities(rdf, entry.getValue(), entry.getKey());
@@ -123,11 +122,11 @@ public class EnricherImpl implements Enricher {
     }
 
     // Setting additional field values and set them in the RDF.
-    LOGGER.debug("Setting additional data in the RDF...");
+    log.debug("Setting additional data in the RDF...");
     EnrichmentUtils.setAdditionalData(rdf);
 
     // Done.
-    LOGGER.debug("Enrichment completed.");
+    log.debug("Enrichment completed.");
     return reports;
   }
 
@@ -138,7 +137,7 @@ public class EnricherImpl implements Enricher {
       reports.add(Report
           .buildEnrichmentIgnore()
           .withMessage("Empty search terms.")
-          .withValue(searchTerms.toString())
+          .withValue(searchTerms == null ? "" : searchTerms.toString())
           .build());
       return new ImmutablePair<>(Collections.emptyMap(), reports);
     }
@@ -167,7 +166,7 @@ public class EnricherImpl implements Enricher {
     if (CollectionUtils.isEmpty(references)) {
       reports.add(Report
           .buildEnrichmentIgnore()
-          .withValue(references.toString())
+          .withValue(references == null? "": references.toString())
           .withMessage("Empty search reference.")
           .build());
       return new ImmutablePair<>(Collections.emptyMap(), reports);
