@@ -120,12 +120,8 @@ public class IndexerImpl<T> implements Indexer<T> {
   @Override
   public boolean remove(String rdfAbout) throws IndexerRelatedIndexingException {
     return retryableExternalRequestForNetworkExceptionsThrowing(() -> {
-      LOGGER.info("Removing record: {} ...", rdfAbout);
       this.persistenceAccess.getSearchPersistence().removeRecord(rdfAbout);
-      LOGGER.info("Removed record: {} from search engine", rdfAbout);
-      boolean result = this.persistenceAccess.getRecordPersistence().removeRecord(rdfAbout);
-      LOGGER.info("Removed record: {} from DB, result: {}", rdfAbout, result);
-      return result;
+      return this.persistenceAccess.getRecordPersistence().removeRecord(rdfAbout);
     });
   }
 
@@ -137,20 +133,13 @@ public class IndexerImpl<T> implements Indexer<T> {
 
   @Override
   public boolean removeTombstone(String rdfAbout) throws IndexingException {
-    return retryableExternalRequestForNetworkExceptionsThrowing(() -> {
-      LOGGER.info("Removed tombstone of record: {} ...", rdfAbout);
-      boolean result = this.persistenceAccess.getTombstonePersistence().removeTombstone(rdfAbout);
-      LOGGER.info("Removed tombstone of record: {} from DB, result: {}", rdfAbout, result);
-      return result;
-    });
+    return retryableExternalRequestForNetworkExceptionsThrowing(
+        () -> this.persistenceAccess.getTombstonePersistence().removeTombstone(rdfAbout));
   }
 
   @Override
   public boolean indexTombstone(String rdfAbout, DepublicationReason reason) throws IndexingException {
-    LOGGER.info("Saving tombstone of record: {} ...", rdfAbout);
-    boolean result = this.persistenceAccess.getTombstonePersistence().saveTombstoneForLiveRecord(rdfAbout, reason);
-    LOGGER.info("Saved tombstone of record: {} in DB, result: {}", rdfAbout, result);
-    return result;
+    return this.persistenceAccess.getTombstonePersistence().saveTombstoneForLiveRecord(rdfAbout, reason);
   }
 
   @Override
@@ -195,13 +184,10 @@ public class IndexerImpl<T> implements Indexer<T> {
       boolean performRedirects, boolean preserveUpdateAndCreateTimesFromRdf) throws IndexingException {
     final Date createdDate = performRedirects ? this.persistenceAccess.getRedirectPersistence()
         .performRedirection(rdf, recordDate, datasetIdsToRedirectFrom) : null;
-    LOGGER.info("Indexing record: {} ...", rdf.getAbout());
     final ComputedDates computedDates = this.persistenceAccess.getRecordPersistence()
         .saveRecord(rdf, preserveUpdateAndCreateTimesFromRdf, recordDate, createdDate);
-    LOGGER.info("Saved record: {} in DB, computedDates: {}", rdf.getAbout(), computedDates);
     this.persistenceAccess.getSearchPersistence().saveRecord(rdf, computedDates.updatedDate(),
         computedDates.createdDate());
-    LOGGER.info("Saved record: {} in search engine", rdf.getAbout());
   }
 
   private void indexRecords(List<RDF> records, IndexingProperties properties,
